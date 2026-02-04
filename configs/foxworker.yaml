@@ -1,0 +1,54 @@
+# FoxWorker Configuration
+app:
+  name: "foxworker"
+  env: "development"
+  port: 8081
+  host: "0.0.0.0"
+  debug: true
+
+# Database Configuration
+database:
+  host: "localhost"
+  port: 5432
+  user: "postgres"
+  password: "postgres"
+  database: "aifoxos"
+  ssl_mode: "disable"
+
+# Redis Configuration
+redis:
+  host: "localhost"
+  port: 6379
+  password: ""
+  db: 0
+
+# LLM Configuration
+llm:
+  provider: "ollama"
+  base_url: "https://api.openai.com/v1"
+  api_key: ""
+  model: "llama2"
+  ollama_url: "http://localhost:11434"
+  temperature: 0.7
+  max_tokens: 2000
+
+# Worker Configuration
+worker:
+  worker_id: "worker-1"  # Unique worker ID
+  worker_name: "FoxWorker Node 1"
+  capabilities:
+    - "code_generate"
+    - "code_analyze"
+    - "web_search"
+    - "web_scrape"
+    - "file_read"
+    - "file_write"
+    - "data_query"
+    - "data_analyze"
+  heartbeat: 30  # Heartbeat interval in seconds
+  task_timeout: 300  # Task timeout in seconds
+
+# Skills Configuration
+skills:
+  auto_discovery: true
+  skills_path: "./skills"

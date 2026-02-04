@@ -1,0 +1,62 @@
+# 简化版 AifoxOS Dockerfile（暂时不包含 Eino）
+FROM golang:1.25-alpine AS builder
+
+# 安装必要的工具
+RUN apk add --no-cache git make
+
+# 设置工作目录
+WORKDIR /app
+
+# 复制 go.mod 和 go.sum
+COPY go.mod go.sum ./
+
+# 下载依赖
+RUN go mod download
+
+# 复制源代码（排除有问题的 Eino 相关代码）
+COPY internal/aifoxos ./internal/aifoxos
+COPY internal/shared ./internal/shared
+COPY cmd/aifoxos ./cmd/aifoxos
+COPY configs ./configs
+COPY web ./web
+
+# 构建 AifoxOS
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o aifoxos ./cmd/aifoxos
+
+# 运行阶段
+FROM alpine:latest
+
+# 安装 ca-certificates
+RUN apk --no-cache add ca-certificates tzdata wget
+
+# 设置时区
+ENV TZ=Asia/Shanghai
+
+# 创建非 root 用户
+RUN addgroup -g 1000 appuser && \
+    adduser -D -u 1000 -G appuser appuser
+
+# 设置工作目录
+WORKDIR /app
+
+# 从 builder 复制二进制文件
+COPY --from=builder /app/aifoxos .
+
+# 复制配置文件
+COPY --from=builder /app/configs /app/configs
+
+# 复制 web 模板
+COPY --from=builder /app/web /app/web
+
+# 创建日志目录
+RUN mkdir -p /app/logs && \
+    chown -R appuser:appuser /app
+
+# 切换到非 root 用户
+USER appuser
+
+# 暴露端口
+EXPOSE 8080
+
+# 启动应用
+CMD ["./aifoxos", "-config", "configs/aifoxos.yaml"]

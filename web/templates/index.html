@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AifoxOS - AI Operating System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            padding: 30px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            font-size: 32px;
+            font-weight: bold;
+            color: #4a9eff;
+        }
+        .nav a {
+            color: #e0e0e0;
+            text-decoration: none;
+            margin-left: 30px;
+            font-size: 16px;
+            transition: color 0.2s;
+        }
+        .nav a:hover { color: #4a9eff; }
+        .hero {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 50px;
+        }
+        .hero h1 {
+            font-size: 56px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #4a9eff, #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero p {
+            font-size: 20px;
+            color: #aaa;
+            margin-bottom: 40px;
+            max-width: 600px;
+        }
+        .cta-buttons {
+            display: flex;
+            gap: 20px;
+        }
+        .btn {
+            padding: 16px 32px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+        .btn-primary {
+            background: #4a9eff;
+            color: white;
+            border: none;
+        }
+        .btn-primary:hover { background: #3a8eef; transform: translateY(-2px); }
+        .btn-secondary {
+            background: transparent;
+            color: #e0e0e0;
+            border: 2px solid #4a9eff;
+        }
+        .btn-secondary:hover { background: rgba(74, 158, 255, 0.1); transform: translateY(-2px); }
+        .features {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            padding: 50px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .feature-card {
+            background: rgba(255,255,255,0.05);
+            padding: 30px;
+            border-radius: 12px;
+            transition: transform 0.2s;
+        }
+        .feature-card:hover { transform: translateY(-5px); }
+        .feature-icon {
+            font-size: 40px;
+            margin-bottom: 20px;
+        }
+        .feature-card h3 {
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+        .feature-card p {
+            color: #aaa;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">🦊 AifoxOS</div>
+        <nav class="nav">
+            <a href="/chat">Chat</a>
+            <a href="/dashboard">Dashboard</a>
+        </nav>
+    </div>
+
+    <div class="hero">
+        <h1>Your AI-Powered Operating System</h1>
+        <p>Experience the future of computing with local AI models, intelligent task automation, and seamless agent orchestration.</p>
+        <div class="cta-buttons">
+            <a href="/chat" class="btn btn-primary">Start Chatting</a>
+            <a href="/dashboard" class="btn btn-secondary">View Dashboard</a>
+        </div>
+    </div>
+
+    <div class="features">
+        <div class="feature-card">
+            <div class="feature-icon">🧠</div>
+            <h3>Local AI Models</h3>
+            <p>Powered by Ollama for fast, private, and cost-effective AI inference directly on your machine.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">🤖</div>
+            <h3>Agent Orchestration</h3>
+            <p>FoxWorker agents collaborate to understand, plan, and execute complex tasks automatically.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">🛠️</div>
+            <h3>Skills & Tools</h3>
+            <p>Extensible plugin system with code generation, web scraping, data analysis, and more.</p>
+        </div>
+    </div>
+</body>
+</html>

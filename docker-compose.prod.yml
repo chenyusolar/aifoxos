@@ -1,0 +1,326 @@
+# Docker Compose 生产环境配置
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库（主从复制）
+  postgres-master:
+    image: postgres:15-alpine
+    container_name: aifoxos-postgres-master
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_production}
+      POSTGRES_DB: ${POSTGRES_DB:-aifoxos}
+      POSTGRES_REPLICATION_USER: replicator
+      POSTGRES_REPLICATION_PASSWORD: ${POSTGRES_REPLICATION_PASSWORD:-change_me}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_master_data:/var/lib/postgresql/data
+      - ./configs/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+      - ./docker/postgres.conf:/etc/postgresql/postgresql.conf
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # PostgreSQL 从库
+  postgres-replica:
+    image: postgres:15-alpine
+    container_name: aifoxos-postgres-replica
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_production}
+      POSTGRES_DB: ${POSTGRES_DB:-aifoxos}
+      PGDATA: /var/lib/postgresql/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_replica_data:/var/lib/postgresql/pgdata
+    command: >
+      bash -c "
+      until ping -c 1 postgres-master > /dev/null 2>&1; do sleep 1; done &&
+      rm -rf /var/lib/postgresql/pgdata/* &&
+      PGPASSWORD=${POSTGRES_PASSWORD:-change_me_in_production} pg_basebackup -h postgres-master -D /var/lib/postgresql/pgdata -U ${POSTGRES_USER:-postgres} -P -v &&
+      echo 'standby_mode = on' >> /var/lib/postgresql/pgdata/recovery.conf &&
+      echo 'primary_conninfo = host=postgres-master port=5432 user=${POSTGRES_USER:-postgres}' >> /var/lib/postgresql/pgdata/recovery.conf &&
+      postgres -c config_file=/etc/postgresql/postgresql.conf
+      "
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # Redis Sentinel 高可用集群
+  redis-master:
+    image: redis:7-alpine
+    container_name: aifoxos-redis-master
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_master_data:/data
+      - ./docker/redis.conf:/usr/local/etc/redis/redis.conf
+      - ./docker/sentinel.conf:/etc/redis/sentinel.conf
+    command: redis-server /usr/local/etc/redis/redis.conf
+    networks:
+      - aifoxos-network
+    restart: always
+
+  redis-sentinel-1:
+    image: redis:7-alpine
+    container_name: aifoxos-redis-sentinel-1
+    ports:
+      - "26379:26379"
+    command: redis-sentinel /etc/redis/sentinel.conf
+    volumes:
+      - ./docker/sentinel.conf:/etc/redis/sentinel.conf
+    depends_on:
+      - redis-master
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # Ollama 本地 LLM（支持 GPU）
+  ollama:
+    image: ollama/ollama:latest
+    container_name: aifoxos-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_NUM_GPUS=${OLLAMA_NUM_GPUS:-0}
+      - OLLAMA_LOAD_TIMEOUT=${OLLAMA_LOAD_TIMEOUT:-5m}
+    deploy:
+      resources:
+        limits:
+          memory: ${OLLAMA_MEMORY_LIMIT:-16G}
+        reservations:
+          memory: ${OLLAMA_MEMORY_RESERVATION:-4G}
+    pull_policy: always
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # Nginx 负载均衡器
+  nginx-lb:
+    image: nginx:alpine
+    container_name: aifoxos-nginx-lb
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx-prod.conf:/etc/nginx/nginx.conf
+      - ./docker/ssl:/etc/nginx/ssl
+    depends_on:
+      - aifoxos-1
+      - aifoxos-2
+      - foxworker-admin
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # AifoxOS 实例 1
+  aifoxos-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.aifoxos
+    container_name: aifoxos-app-1
+    environment:
+      - APP_ENV=production
+      - APP_PORT=8080
+      - DB_HOST=postgres-master
+      - DB_PORT=5432
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-change_me_in_production}
+      - DB_DATABASE=${POSTGRES_DB:-aifoxos}
+      - REDIS_HOST=redis-master
+      - REDIS_PORT=6379
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_OLLAMA_URL=http://ollama:11434
+      - LLM_MODEL=${LLM_MODEL:-llama2}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.7}
+      - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-2000}
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      redis-master:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # AifoxOS 实例 2
+  aifoxos-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.aifoxos
+    container_name: aifoxos-app-2
+    environment:
+      - APP_ENV=production
+      - APP_PORT=8080
+      - DB_HOST=postgres-master
+      - DB_PORT=5432
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-change_me_in_production}
+      - DB_DATABASE=${POSTGRES_DB:-aifoxos}
+      - REDIS_HOST=redis-master
+      - REDIS_PORT=6379
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_OLLAMA_URL=http://ollama:11434
+      - LLM_MODEL=${LLM_MODEL:-llama2}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.7}
+      - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-2000}
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      redis-master:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # FoxWorker 实例 1
+  foxworker-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.foxworker
+    container_name: aifoxos-foxworker-1
+    environment:
+      - APP_ENV=production
+      - DB_HOST=postgres-master
+      - DB_PORT=5432
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-change_me_in_production}
+      - DB_DATABASE=${POSTGRES_DB:-aifoxos}
+      - REDIS_HOST=redis-master
+      - REDIS_PORT=6379
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_OLLAMA_URL=http://ollama:11434
+      - LLM_MODEL=${LLM_MODEL:-llama2}
+      - WORKER_ID=worker-1
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      redis-master:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # FoxWorker 实例 2
+  foxworker-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.foxworker
+    container_name: aifoxos-foxworker-2
+    environment:
+      - APP_ENV=production
+      - DB_HOST=postgres-master
+      - DB_PORT=5432
+      - DB_USER=${POSTGRES_USER:-postgres}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:-change_me_in_production}
+      - DB_DATABASE=${POSTGRES_DB:-aifoxos}
+      - REDIS_HOST=redis-master
+      - REDIS_PORT=6379
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - LLM_OLLAMA_URL=http://ollama:11434
+      - LLM_MODEL=${LLM_MODEL:-llama2}
+      - WORKER_ID=worker-2
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      redis-master:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # FoxWorker Admin
+  foxworker-admin:
+    image: nginx:alpine
+    container_name: aifoxos-admin
+    ports:
+      - "5173:80"
+    volumes:
+      - ./foxworker-admin/dist:/usr/share/nginx/html
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - foxworker-1
+      - foxworker-2
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # 监控 - Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: aifoxos-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - aifoxos-network
+    restart: always
+
+  # 监控 - Grafana
+  grafana:
+    image: grafana/grafana:latest
+    container_name: aifoxos-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana-dashboards:/etc/grafana/provisioning/dashboards
+      - ./docker/grafana-datasources:/etc/grafana/provisioning/datasources
+    depends_on:
+      - prometheus
+    networks:
+      - aifoxos-network
+    restart: always
+
+volumes:
+  postgres_master_data:
+    driver: local
+  postgres_replica_data:
+    driver: local
+  redis_master_data:
+    driver: local
+  ollama_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  aifoxos-network:
+    driver: bridge

@@ -1,0 +1,59 @@
+# Git
+.git
+.gitignore
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# 文档
+*.md
+!README.md
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+*~
+
+# 依赖
+node_modules
+vendor
+.bin
+
+# 日志
+*.log
+logs/
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+
+# 测试
+*.test
+*_test.go
+coverage.out
+coverage.html
+
+# 构建产物
+bin/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# 环境变量
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 其他
+.cache/
