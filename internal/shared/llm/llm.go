@@ -59,12 +59,13 @@ type StreamChunk struct {
 type Client interface {
 	Chat(ctx context.Context, req *ChatRequest) (*ChatResponse, error)
 	Stream(ctx context.Context, req *ChatRequest) (<-chan StreamChunk, error)
+	ListModels(ctx context.Context) ([]string, error)
 	Close() error
 }
 
 // Config represents LLM configuration
 type Config struct {
-	Provider  string `mapstructure:"provider"`  // openai, ollama, claude, etc.
+	Provider  string `mapstructure:"provider"` // openai, ollama, claude, etc.
 	BaseURL   string `mapstructure:"base_url"`
 	APIKey    string `mapstructure:"api_key"`
 	Model     string `mapstructure:"model"`
@@ -88,6 +89,41 @@ func NewClient(config *Config) (Client, error) {
 		}
 		if config.BaseURL == "" {
 			config.BaseURL = "https://api.openai.com/v1"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "deepseek":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://api.deepseek.com"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "mistral":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://api.mistral.ai/v1"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "perplexity":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://api.perplexity.ai"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "qwen":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "doubao":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://ark.cn-beijing.volces.com/api/v3"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "moonshot":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://api.moonshot.cn/v1"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "google":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 		}
 		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
 	default:

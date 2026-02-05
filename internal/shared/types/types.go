@@ -21,20 +21,20 @@ const (
 type TaskType string
 
 const (
-	TaskTypeQuery        TaskType = "query"
-	TaskTypeCode         TaskType = "code"
-	TaskTypeWeb          TaskType = "web"
-	TaskTypeData         TaskType = "data"
-	TaskTypeCustom       TaskType = "custom"
+	TaskTypeQuery  TaskType = "query"
+	TaskTypeCode   TaskType = "code"
+	TaskTypeWeb    TaskType = "web"
+	TaskTypeData   TaskType = "data"
+	TaskTypeCustom TaskType = "custom"
 )
 
 // WorkerStatus represents the status of a worker
 type WorkerStatus string
 
 const (
-	WorkerStatusOnline WorkerStatus = "online"
-	WorkerStatusIdle   WorkerStatus = "idle"
-	WorkerStatusBusy   WorkerStatus = "busy"
+	WorkerStatusOnline  WorkerStatus = "online"
+	WorkerStatusIdle    WorkerStatus = "idle"
+	WorkerStatusBusy    WorkerStatus = "busy"
 	WorkerStatusOffline WorkerStatus = "offline"
 )
 
@@ -42,11 +42,11 @@ const (
 type LLMProvider string
 
 const (
-	LLMProviderOpenAI   LLMProvider = "openai"
-	LLMProviderOllama   LLMProvider = "ollama"
-	LLMProviderClaude   LLMProvider = "claude"
-	LLMProviderQwen    LLMProvider = "qwen"
-	LLMProviderGLM     LLMProvider = "glm"
+	LLMProviderOpenAI LLMProvider = "openai"
+	LLMProviderOllama LLMProvider = "ollama"
+	LLMProviderClaude LLMProvider = "claude"
+	LLMProviderQwen   LLMProvider = "qwen"
+	LLMProviderGLM    LLMProvider = "glm"
 )
 
 // SkillCategory represents skill categories
@@ -168,17 +168,17 @@ type AgentPlan struct {
 
 // LLMUsage represents LLM usage log
 type LLMUsage struct {
-	ID              int64     `json:"id" gorm:"primaryKey;autoIncrement"`
-	SessionID       *int64    `json:"session_id,omitempty" gorm:"index"`
-	TaskID          *int64    `json:"task_id,omitempty" gorm:"index"`
-	Provider        LLMProvider `json:"provider" gorm:"index"`
-	Model           string    `json:"model"`
-	PromptTokens    int       `json:"prompt_tokens"`
-	CompletionTokens int      `json:"completion_tokens"`
-	TotalTokens     int       `json:"total_tokens"`
-	Cost            float64   `json:"cost"`
-	LatencyMs       int       `json:"latency_ms"`
-	CreatedAt       time.Time `json:"created_at"`
+	ID               int64       `json:"id" gorm:"primaryKey;autoIncrement"`
+	SessionID        *int64      `json:"session_id,omitempty" gorm:"index"`
+	TaskID           *int64      `json:"task_id,omitempty" gorm:"index"`
+	Provider         LLMProvider `json:"provider" gorm:"index"`
+	Model            string      `json:"model"`
+	PromptTokens     int         `json:"prompt_tokens"`
+	CompletionTokens int         `json:"completion_tokens"`
+	TotalTokens      int         `json:"total_tokens"`
+	Cost             float64     `json:"cost"`
+	LatencyMs        int         `json:"latency_ms"`
+	CreatedAt        time.Time   `json:"created_at"`
 }
 
 // WebSocket message types
@@ -199,4 +199,12 @@ type WSMessage struct {
 	Data      interface{} `json:"data,omitempty"`
 	Error     string      `json:"error,omitempty"`
 	Timestamp int64       `json:"timestamp"`
+}
+
+// SystemSetting represents a global system setting
+type SystemSetting struct {
+	ID        int64     `json:"id" gorm:"primaryKey;autoIncrement"`
+	Key       string    `json:"key" gorm:"uniqueIndex"`
+	Value     string    `json:"value"` // JSON string or simple value
+	UpdatedAt time.Time `json:"updated_at"`
 }

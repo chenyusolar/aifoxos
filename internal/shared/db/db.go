@@ -55,6 +55,7 @@ func (db *DB) AutoMigrate() error {
 		&types.AgentPlan{},
 		&types.LLMUsage{},
 		&types.WorkerStats{},
+		&types.SystemSetting{},
 	)
 	if err != nil {
 		// 如果是约束不存在的错误，记录警告但继续
@@ -78,6 +79,7 @@ func (db *DB) AutoMigrateSafe() error {
 		&types.AgentPlan{},
 		&types.LLMUsage{},
 		&types.WorkerStats{},
+		&types.SystemSetting{},
 	}
 
 	for _, model := range models {

@@ -1,11 +1,17 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AifoxOS - AI Operating System</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
@@ -14,17 +20,20 @@
             display: flex;
             flex-direction: column;
         }
+
         .header {
             padding: 30px 50px;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
+
         .logo {
             font-size: 32px;
             font-weight: bold;
             color: #4a9eff;
         }
+
         .nav a {
             color: #e0e0e0;
             text-decoration: none;
@@ -32,7 +41,11 @@
             font-size: 16px;
             transition: color 0.2s;
         }
-        .nav a:hover { color: #4a9eff; }
+
+        .nav a:hover {
+            color: #4a9eff;
+        }
+
         .hero {
             flex: 1;
             display: flex;
@@ -42,6 +55,7 @@
             text-align: center;
             padding: 50px;
         }
+
         .hero h1 {
             font-size: 56px;
             margin-bottom: 20px;
@@ -49,16 +63,19 @@
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
+
         .hero p {
             font-size: 20px;
             color: #aaa;
             margin-bottom: 40px;
             max-width: 600px;
         }
+
         .cta-buttons {
             display: flex;
             gap: 20px;
         }
+
         .btn {
             padding: 16px 32px;
             border-radius: 10px;
@@ -68,18 +85,29 @@
             transition: all 0.2s;
             text-decoration: none;
         }
+
         .btn-primary {
             background: #4a9eff;
             color: white;
             border: none;
         }
-        .btn-primary:hover { background: #3a8eef; transform: translateY(-2px); }
+
+        .btn-primary:hover {
+            background: #3a8eef;
+            transform: translateY(-2px);
+        }
+
         .btn-secondary {
             background: transparent;
             color: #e0e0e0;
             border: 2px solid #4a9eff;
         }
-        .btn-secondary:hover { background: rgba(74, 158, 255, 0.1); transform: translateY(-2px); }
+
+        .btn-secondary:hover {
+            background: rgba(74, 158, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
         .features {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -88,28 +116,73 @@
             max-width: 1200px;
             margin: 0 auto;
         }
+
         .feature-card {
-            background: rgba(255,255,255,0.05);
+            background: rgba(255, 255, 255, 0.05);
             padding: 30px;
             border-radius: 12px;
             transition: transform 0.2s;
         }
-        .feature-card:hover { transform: translateY(-5px); }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+        }
+
         .feature-icon {
             font-size: 40px;
             margin-bottom: 20px;
         }
+
         .feature-card h3 {
             font-size: 20px;
             margin-bottom: 10px;
         }
+
         .feature-card p {
             color: #aaa;
             font-size: 14px;
             line-height: 1.6;
         }
+
+        /* Mobile Responsive Styles */
+        @media (max-width: 768px) {
+            .header {
+                padding: 20px;
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .nav a {
+                margin: 0 10px;
+            }
+
+            .hero h1 {
+                font-size: 36px;
+            }
+
+            .hero p {
+                font-size: 16px;
+            }
+
+            .cta-buttons {
+                flex-direction: column;
+                width: 100%;
+                gap: 10px;
+            }
+
+            .btn {
+                width: 100%;
+                text-align: center;
+            }
+
+            .features {
+                grid-template-columns: 1fr;
+                padding: 20px;
+            }
+        }
     </style>
 </head>
+
 <body>
     <div class="header">
         <div class="logo">🦊 AifoxOS</div>
@@ -121,7 +194,8 @@
 
     <div class="hero">
         <h1>Your AI-Powered Operating System</h1>
-        <p>Experience the future of computing with local AI models, intelligent task automation, and seamless agent orchestration.</p>
+        <p>Experience the future of computing with local AI models, intelligent task automation, and seamless agent
+            orchestration.</p>
         <div class="cta-buttons">
             <a href="/chat" class="btn btn-primary">Start Chatting</a>
             <a href="/dashboard" class="btn btn-secondary">View Dashboard</a>
@@ -146,4 +220,5 @@
         </div>
     </div>
 </body>
+
 </html>
