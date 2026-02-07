@@ -1,253 +1,377 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AifoxOS - AI Chat</title>
+    <!-- Rendering Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary-bg: #121212;
+            --sidebar-bg: #1e1e1e;
+            --message-assistant-bg: #2b2b2b;
+            --message-user-bg: #3a8eef;
+            --accent-color: #4a9eff;
+            --text-main: #e0e0e0;
+            --text-dim: #a0a0a0;
+            --border-color: #333333;
+            --glass-bg: rgba(30, 30, 30, 0.7);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #1a1a1a;
-            color: #e0e0e0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--primary-bg);
+            color: var(--text-main);
             height: 100vh;
             display: flex;
+            overflow: hidden;
         }
+
+        /* Glassmorphism sidebar */
         .sidebar {
             width: 280px;
-            background: #2d2d2d;
+            background: var(--sidebar-bg);
             display: flex;
             flex-direction: column;
-            border-right: 1px solid #3d3d3d;
+            border-right: 1px solid var(--border-color);
+            transition: all 0.3s ease;
         }
+
         .sidebar-header {
-            padding: 20px;
-            border-bottom: 1px solid #3d3d3d;
+            padding: 24px 20px;
+            border-bottom: 1px solid var(--border-color);
         }
+
         .sidebar-header h1 {
-            font-size: 24px;
+            font-size: 20px;
+            font-weight: 700;
             color: #fff;
+            letter-spacing: -0.5px;
         }
-        .new-chat-btn {
-            margin-top: 15px;
-            padding: 12px;
-            background: #4a9eff;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 500;
-            width: 100%;
-            transition: background 0.2s;
-        }
-        .new-chat-btn:hover {
-            background: #3a8eef;
-        }
-        .sessions-list {
+
+        .logs-container {
             flex: 1;
             overflow-y: auto;
-            padding: 10px;
-        }
-        .session-item {
             padding: 12px;
-            background: #3d3d3d;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 12px;
+            background: #151515;
+        }
+
+        .log-entry {
             margin-bottom: 8px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.2s;
+            padding: 8px;
+            border-radius: 6px;
+            background: #202020;
+            border-left: 3px solid #444;
+            line-height: 1.4;
+            word-wrap: break-word;
+            animation: slideIn 0.2s ease-out;
         }
-        .session-item:hover { background: #4d4d4d; }
-        .session-item.active { background: #4a9eff; }
-        .session-title {
-            font-size: 14px;
-            font-weight: 500;
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .log-entry.system {
+            border-left-color: #6c757d;
+            color: #aaa;
+        }
+
+        .log-entry.tool {
+            border-left-color: #f1c40f;
+            color: #f1c40f;
+        }
+
+        .log-entry.action {
+            border-left-color: #4a9eff;
+            color: #4a9eff;
+        }
+
+        .log-entry.success {
+            border-left-color: #2ecc71;
+            color: #2ecc71;
+        }
+
+        .log-entry.error {
+            border-left-color: #e74c3c;
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .log-time {
+            font-size: 10px;
+            color: #666;
             margin-bottom: 4px;
+            display: block;
         }
-        .session-date { font-size: 12px; color: #aaa; }
+
         .chat-area {
             flex: 1;
             display: flex;
             flex-direction: column;
+            background: var(--primary-bg);
+            position: relative;
         }
+
+        /* Glass header */
         .chat-header {
-            padding: 20px;
-            border-bottom: 1px solid #3d3d3d;
+            padding: 16px 24px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            z-index: 10;
         }
-        .chat-header h2 { font-size: 18px; }
+
+        .chat-header h2 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
         .chat-messages {
             flex: 1;
             overflow-y: auto;
-            padding: 20px;
+            padding: 24px;
+            scroll-behavior: smooth;
         }
+
         .message {
-            margin-bottom: 20px;
+            margin-bottom: 32px;
             display: flex;
-            gap: 12px;
+            gap: 16px;
+            animation: fadeIn 0.3s ease-out;
+            max-width: 900px;
+            width: 100%;
+            margin-left: auto;
+            margin-right: auto;
         }
-        .message.user { justify-content: flex-end; }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
         .message-avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: #4a9eff;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
             font-weight: bold;
-            font-size: 14px;
+            font-size: 12px;
+            flex-shrink: 0;
+            margin-top: 4px;
         }
-        .message.user .message-avatar { background: #6c757d; }
-        .message-content {
-            max-width: 70%;
-            padding: 12px 16px;
-            border-radius: 12px;
-            line-height: 1.5;
+
+        .message.assistant .message-avatar {
+            background: linear-gradient(135deg, #4a9eff, #3a8eef);
+            color: white;
+            box-shadow: 0 4px 12px rgba(74, 158, 255, 0.3);
         }
-        .message.assistant .message-content { background: #3d3d3d; }
-        .message.user .message-content {
-            background: #4a9eff;
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+
+        .message.user .message-avatar {
+            background: #6c757d;
             color: white;
         }
+
+        .message-content {
+            flex: 1;
+            padding: 4px 0;
+            line-height: 1.6;
+            font-size: 15px;
+            word-wrap: break-word;
+            overflow: hidden;
+        }
+
+        /* Markdown Styling */
+        .message-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 16px 0;
+            background: #252525;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .message-content th,
+        .message-content td {
+            padding: 12px 15px;
+            border: 1px solid #333;
+            text-align: left;
+        }
+
+        .message-content th {
+            background: #333;
+            font-weight: 600;
+        }
+
+        .message-content pre {
+            background: #0d1117;
+            padding: 16px;
+            border-radius: 10px;
+            margin: 16px 0;
+            overflow-x: auto;
+            border: 1px solid #30363d;
+        }
+
         .chat-input {
-            padding: 20px;
-            border-top: 1px solid #3d3d3d;
+            padding: 24px;
+            background: linear-gradient(transparent, var(--primary-bg) 20%);
         }
+
         .input-wrapper {
+            max-width: 900px;
+            margin: 0 auto;
+            background: #2b2b2b;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 8px 12px;
             display: flex;
-            gap: 10px;
+            align-items: flex-end;
+            gap: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
         }
+
         #messageInput {
             flex: 1;
-            padding: 12px 16px;
-            background: #3d3d3d;
-            border: 1px solid #4d4d4d;
-            border-radius: 8px;
-            color: #e0e0e0;
-            font-size: 14px;
-            resize: none;
-        }
-        #messageInput:focus {
-            outline: none;
-            border-color: #4a9eff;
-        }
-        .send-btn {
-            padding: 12px 24px;
-            background: #4a9eff;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 500;
-            transition: background 0.2s;
-        }
-        .send-btn:hover { background: #3a8eef; }
-        .send-btn:disabled { background: #555; cursor: not-allowed; }
-        .loading {
-            display: flex;
-            gap: 4px;
-            padding: 12px 16px;
-            background: #3d3d3d;
-            border-radius: 12px;
-            width: fit-content;
-        }
-        .loading-dot {
-            width: 8px;
-            height: 8px;
-            background: #4a9eff;
-            border-radius: 50%;
-            animation: bounce 1.4s infinite ease-in-out both;
-        }
-        .loading-dot:nth-child(1) { animation-delay: -0.32s; }
-        .loading-dot:nth-child(2) { animation-delay: -0.16s; }
-        /* Mobile Responsive Styles */
-        .mobile-header {
-            display: none;
-            padding: 15px;
-            background: #2d2d2d;
-            border-bottom: 1px solid #3d3d3d;
-            align-items: center;
-            gap: 15px;
-            position: sticky;
-            top: 0;
-            z-index: 100;
-        }
-        .menu-toggle {
+            padding: 10px 4px;
             background: transparent;
             border: none;
-            color: #fff;
-            font-size: 24px;
+            color: var(--text-main);
+            font-size: 15px;
+            font-family: inherit;
+            resize: none;
+            max-height: 200px;
+            min-height: 24px;
+        }
+
+        #messageInput:focus {
+            outline: none;
+        }
+
+        .send-btn {
+            width: 40px;
+            height: 40px;
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 10px;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-        }
-        .overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0,0,0,0.5);
-            z-index: 999;
+            transition: all 0.2s;
+            flex-shrink: 0;
         }
 
+        .loading {
+            display: flex;
+            gap: 6px;
+            margin: 10px 0;
+        }
+
+        .loading-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--accent-color);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite ease-in-out;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 0.3;
+                transform: scale(0.8);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.2);
+            }
+        }
+
+        /* Mobile */
         @media (max-width: 768px) {
-            body { flex-direction: column; height: 100vh; overflow: hidden; }
             .sidebar {
                 position: fixed;
                 left: -280px;
                 top: 0;
                 bottom: 0;
                 z-index: 1000;
-                transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                box-shadow: 5px 0 15px rgba(0,0,0,0.5);
             }
-            .sidebar.show { left: 0; }
-            .mobile-header { display: flex; }
-            .chat-header { display: none; }
-            .message-content { max-width: 85%; }
-            .overlay.show { display: block; }
-            .chat-area { height: 100%; overflow: hidden; }
+
+            .sidebar.show {
+                left: 0;
+            }
         }
     </style>
 </head>
+
 <body>
-    <div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
-    
     <div class="sidebar" id="sidebar">
         <div class="sidebar-header">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h1>🦊 AifoxOS</h1>
-                <button class="menu-toggle" onclick="toggleSidebar()" style="display: none;" id="mobileCloseBtn">✕</button>
-            </div>
-            <button class="new-chat-btn" onclick="newChat()">+ New Chat</button>
+            <h1>🤖 执行日志</h1>
+            <p style="font-size: 11px; color: var(--text-dim); margin-top: 4px;">Agent 实时监控面板</p>
         </div>
-        <div class="sessions-list" id="sessionsList"></div>
+        <div class="logs-container" id="agentLogs">
+            <div class="log-entry system">等待指令...</div>
+        </div>
     </div>
 
     <div class="chat-area">
-        <div class="mobile-header">
-            <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
-            <h2 id="mobileTitle">AifoxOS</h2>
-        </div>
         <div class="chat-header">
-            <h2 id="chatTitle">New Chat</h2>
+            <h2 id="chatTitle">AI 助手</h2>
         </div>
         <div class="chat-messages" id="chatMessages">
             <div class="message assistant">
                 <div class="message-avatar">AI</div>
                 <div class="message-content">
-                    Hello! I'm AifoxOS, your AI assistant powered by local LLMs. How can I help you today?<br><br>
-                    <small style="color: #888;">💡 Tip: To sync across browsers, create a chat here, then open the same chat in another browser by selecting it from the sidebar.</small>
+                    您好！我是 AifoxOS 智能助手。有什么我可以帮您的吗？
                 </div>
             </div>
         </div>
         <div class="chat-input">
             <div class="input-wrapper">
-                <textarea id="messageInput" placeholder="Type your message..." rows="1"></textarea>
-                <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
+                <textarea id="messageInput" placeholder="输入消息..." rows="1"></textarea>
+                <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 2L11 13M22 2L15 22L11 13L2 9L22 2Z"></path>
+                    </svg>
+                </button>
             </div>
         </div>
     </div>
@@ -255,282 +379,148 @@
     <script>
         let currentSessionId = null;
         let ws = null;
-        let wsReconnectInterval = null;
-
-        function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const overlay = document.getElementById('overlay');
-            sidebar.classList.toggle('show');
-            overlay.classList.toggle('show');
-        }
-
-        function closeSidebarIfMobile() {
-            if (window.innerWidth <= 768) {
-                toggleSidebar();
-            }
-        }
-
-        // Initialize WebSocket connection
-        function initWebSocket() {
-            // Don't connect if no valid session ID
-            if (!currentSessionId) {
-                console.log('No session ID, skipping WebSocket connection');
-                return;
-            }
-            
-            const wsPort = window.location.port ? parseInt(window.location.port) + 1 : 8081;
-            const wsUrl = `ws://${window.location.hostname}:${wsPort}/ws?session_id=${currentSessionId}`;
-            
-            console.log('Connecting WebSocket to:', wsUrl);
-            
-            ws = new WebSocket(wsUrl);
-            
-            ws.onopen = function() {
-                console.log('WebSocket connected to session:', currentSessionId);
-                if (wsReconnectInterval) {
-                    clearInterval(wsReconnectInterval);
-                    wsReconnectInterval = null;
-                }
-            };
-            
-            ws.onmessage = function(event) {
-                const message = JSON.parse(event.data);
-                handleWebSocketMessage(message);
-            };
-            
-            ws.onclose = function() {
-                console.log('WebSocket disconnected from session:', currentSessionId);
-                // Only try to reconnect if we still have a session
-                if (currentSessionId && !wsReconnectInterval) {
-                    wsReconnectInterval = setInterval(initWebSocket, 3000);
-                }
-            };
-            
-            ws.onerror = function(error) {
-                console.error('WebSocket error:', error);
-            };
-        }
-
-        // Track last message to prevent duplicates
         let lastMessageId = null;
-        
-        // Handle incoming WebSocket messages
-        function handleWebSocketMessage(message) {
-            console.log('WebSocket message received:', message);
-            if (message.type === 'chat_message') {
-                const data = message.data;
-                // Only add message if it's for current session
-                if (message.session_id === String(currentSessionId)) {
-                    // Generate a simple message ID for duplicate detection
-                    const msgId = data.role + '-' + data.content.substring(0, 50);
-                    if (msgId !== lastMessageId) {
-                        lastMessageId = msgId;
-                        addMessageToChat(data.role, data.content);
-                        // Remove loading indicator if AI response
-                        if (data.role === 'assistant') {
-                            removeLoadingIndicators();
-                            document.getElementById('sendBtn').disabled = false;
-                        }
-                    }
-                }
-                // Refresh sessions list to show updated time
-                loadSessions();
-            }
-        }
 
-        // Add message to chat UI
-        function addMessageToChat(role, content) {
-            const messagesDiv = document.getElementById('chatMessages');
-            const existingMessages = messagesDiv.querySelectorAll('.message');
-            
-            // Check if this message already exists (simple duplicate prevention)
-            for (let msg of existingMessages) {
-                const msgContent = msg.querySelector('.message-content');
-                if (msgContent && msgContent.textContent === content && msg.classList.contains(role)) {
-                    return; // Message already exists
-                }
-            }
-            
-            messagesDiv.innerHTML += `
-                <div class="message ${role}">
-                    <div class="message-avatar">${role === 'user' ? 'U' : 'AI'}</div>
-                    <div class="message-content">${escapeHtml(content)}</div>
-                </div>
-            `;
-            messagesDiv.scrollTop = messagesDiv.scrollHeight;
-        }
+        // Initialize Mermaid
+        mermaid.initialize({ startOnLoad: false, theme: 'dark' });
 
-        // Remove loading indicators
-        function removeLoadingIndicators() {
-            const loadings = document.querySelectorAll('[id^="loading-"]');
-            loadings.forEach(el => el.remove());
-        }
+        // Configure Marked
+        marked.setOptions({
+            highlight: function (code, lang) {
+                const language = hljs.getLanguage(lang) ? lang : 'plaintext';
+                return hljs.highlight(code, { language }).value;
+            },
+            langPrefix: 'hljs language-',
+            breaks: true,
+            gfm: true
+        });
 
-        // Escape HTML to prevent XSS
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-
-        // Update WebSocket session when switching sessions
-        function updateWebSocketSession() {
-            console.log('Updating WebSocket session to:', currentSessionId);
-            if (ws) {
-                ws.close();
-                ws = null;
-            }
-            // Small delay to ensure clean close before reconnect
-            setTimeout(initWebSocket, 100);
-        }
-
-        async function loadSessions() {
-            try {
-                const response = await fetch('/api/chat/sessions');
-                const data = await response.json();
-                document.getElementById('sessionsList').innerHTML = data.sessions.map(s => `
-                    <div class="session-item ${s.id === currentSessionId ? 'active' : ''}" onclick="loadSession(${s.id}); closeSidebarIfMobile();">
-                        <div class="session-title">${s.title || '无标题对话'}</div>
-                        <div class="session-date">${new Date(s.updated_at).toLocaleDateString()}</div>
-                    </div>
-                `).join('');
-            } catch (error) {
-                console.error('Failed to load sessions:', error);
-            }
-        }
-
-        async function newChat() {
+        async function createInitialSession() {
             try {
                 const response = await fetch('/api/chat/sessions', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ title: '', model: 'llama2' })
+                    body: JSON.stringify({ title: 'New Chat', model: 'llama2' })
                 });
                 const session = await response.json();
                 currentSessionId = session.id;
-                updateWebSocketSession();
-                document.getElementById('chatMessages').innerHTML = `
-                    <div class="message assistant">
-                        <div class="message-avatar">AI</div>
-                        <div class="message-content">
-                            Hello! I'm AifoxOS, your AI assistant powered by local LLMs. How can I help you today?
-                        </div>
-                    </div>
-                `;
-                document.getElementById('chatTitle').textContent = 'New Chat';
-                document.getElementById('mobileTitle').textContent = 'New Chat';
-                loadSessions();
-                closeSidebarIfMobile();
-            } catch (error) {
-                console.error('Failed to create session:', error);
+                initWebSocket();
+            } catch (err) {
+                console.error('Failed to create session:', err);
             }
         }
 
-        async function loadSession(sessionId) {
-            currentSessionId = sessionId;
-            updateWebSocketSession();
-            try {
-                const response = await fetch(`/api/chat/sessions/${sessionId}`);
-                const session = await response.json();
-                document.getElementById('chatTitle').textContent = session.title || 'New Chat';
-                document.getElementById('mobileTitle').textContent = session.title || 'New Chat';
-                document.getElementById('chatMessages').innerHTML = session.messages.map(m => `
-                    <div class="message ${m.role}">
-                        <div class="message-avatar">${m.role === 'user' ? 'U' : 'AI'}</div>
-                        <div class="message-content">${escapeHtml(m.content)}</div>
-                    </div>
-                `).join('');
-                loadSessions();
-            } catch (error) {
-                console.error('Failed to load session:', error);
+        function initWebSocket() {
+            if (!currentSessionId) return;
+            const wsPort = window.location.port ? parseInt(window.location.port) + 1 : 8081;
+            const wsUrl = `ws://${window.location.hostname}:${wsPort}/ws?session_id=${currentSessionId}`;
+
+            ws = new WebSocket(wsUrl);
+            ws.onmessage = (e) => {
+                const msg = JSON.parse(e.data);
+                if (msg.type === 'chat_message') {
+                    if (msg.session_id == currentSessionId) {
+                        const data = msg.data;
+                        const id = data.role + '-' + data.content.substring(0, 20);
+                        if (id !== lastMessageId) {
+                            lastMessageId = id;
+                            addMessageToChat(data.role, data.content);
+                            if (data.role === 'assistant') {
+                                removeLoading();
+                                document.getElementById('sendBtn').disabled = false;
+                            }
+                        }
+                    }
+                } else if (msg.type === 'agent_log') {
+                    if (msg.session_id == currentSessionId) {
+                        addAgentLog(msg.data.message);
+                    }
+                }
+            };
+            ws.onclose = () => setTimeout(initWebSocket, 3000);
+        }
+
+        function addAgentLog(msg) {
+            const container = document.getElementById('agentLogs');
+            const entry = document.createElement('div');
+            let type = 'system';
+            if (msg.includes('正在') || msg.includes('开始')) type = 'action';
+            if (msg.includes('工具')) type = 'tool';
+            if (msg.includes('成功')) type = 'success';
+            if (msg.includes('失败')) type = 'error';
+
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `<span class="log-time">[${new Date().toLocaleTimeString()}]</span><div>${escapeHtml(msg)}</div>`;
+            container.appendChild(entry);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function addMessageToChat(role, content) {
+            const div = document.getElementById('chatMessages');
+            const el = document.createElement('div');
+            el.className = `message ${role}`;
+            const avatar = role === 'user' ? 'U' : 'AI';
+            const html = role === 'assistant' ? marked.parse(content) : escapeHtml(content).replace(/\n/g, '<br>');
+
+            el.innerHTML = `<div class="message-avatar">${avatar}</div><div class="message-content">${html}</div>`;
+            div.appendChild(el);
+            div.scrollTop = div.scrollHeight;
+
+            if (role === 'assistant') {
+                const blocks = el.querySelectorAll('.language-mermaid');
+                for (let b of blocks) {
+                    const id = 'm' + Math.random().toString(36).substr(2, 5);
+                    const code = b.textContent;
+                    const res = await mermaid.render(id, code);
+                    b.parentElement.innerHTML = res.svg;
+                }
             }
+        }
+
+        function removeLoading() {
+            const loaders = document.querySelectorAll('.loading-container');
+            loaders.forEach(l => l.remove());
+        }
+
+        function escapeHtml(text) {
+            const p = document.createElement('p');
+            p.textContent = text;
+            return p.innerHTML;
         }
 
         async function sendMessage() {
             const input = document.getElementById('messageInput');
-            const message = input.value.trim();
-            if (!message) return;
+            const msg = input.value.trim();
+            if (!msg) return;
 
             input.value = '';
             document.getElementById('sendBtn').disabled = true;
+            addMessageToChat('user', msg);
 
-            const messagesDiv = document.getElementById('chatMessages');
-            
-            // 1. Immediately show user message locally
-            addMessageToChat('user', message);
-            
-            // 2. Show loading indicator for AI
-            const loadingId = 'loading-' + Date.now();
-            messagesDiv.innerHTML += `
-                <div class="message assistant" id="${loadingId}">
-                    <div class="message-avatar">AI</div>
-                    <div class="loading">
-                        <div class="loading-dot"></div>
-                        <div class="loading-dot"></div>
-                        <div class="loading-dot"></div>
-                    </div>
-                </div>
-            `;
-            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            const loader = document.createElement('div');
+            loader.className = 'message assistant loading-container';
+            loader.innerHTML = '<div class="message-avatar">AI</div><div class="loading"><div class="loading-dot"></div><div class="loading-dot"></div><div class="loading-dot"></div></div>';
+            document.getElementById('chatMessages').appendChild(loader);
 
             try {
-                const response = await fetch('/api/chat/message', {
+                await fetch('/api/chat/message', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        session_id: currentSessionId,
-                        message: message,
-                        model: 'llama2'
-                    })
+                    body: JSON.stringify({ session_id: currentSessionId, message: msg, model: 'llama2' })
                 });
-                
-                if (!response.ok) {
-                    throw new Error('HTTP error: ' + response.status);
-                }
-                
-                const data = await response.json();
-                console.log('Message sent, received session_id:', data.session_id);
-
-                // Update session ID and WebSocket connection if needed
-                if (currentSessionId !== data.session_id) {
-                    currentSessionId = data.session_id;
-                    updateWebSocketSession();
-                }
-                loadSessions();
-                
-                // Note: AI response will come via WebSocket broadcast from other clients
-                // For the sender, we also get the response in the HTTP response
-                // Let's also display it directly in case WebSocket has issues
-                if (data.message) {
-                    removeLoadingIndicators();
-                    addMessageToChat('assistant', data.message);
-                    document.getElementById('sendBtn').disabled = false;
-                }
-            } catch (error) {
-                console.error('Failed to send message:', error);
-                removeLoadingIndicators();
+            } catch (err) {
+                console.error(err);
+                removeLoading();
                 document.getElementById('sendBtn').disabled = false;
-                
-                // Show error message
-                messagesDiv.innerHTML += `
-                    <div class="message assistant">
-                        <div class="message-avatar">AI</div>
-                        <div class="message-content" style="color: #ff6b6b;">Error: Failed to send message. Please try again.</div>
-                    </div>
-                `;
-                messagesDiv.scrollTop = messagesDiv.scrollHeight;
             }
         }
 
-        document.getElementById('messageInput').addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                sendMessage();
-            }
-        });
+        document.getElementById('messageInput').onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+        };
 
-        // Load sessions on page load (WebSocket will connect after selecting/creating a session)
-        loadSessions();
+        createInitialSession();
     </script>
 </body>
+
 </html>

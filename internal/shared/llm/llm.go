@@ -126,6 +126,11 @@ func NewClient(config *Config) (Client, error) {
 			config.BaseURL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 		}
 		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
+	case "nvidia":
+		if config.BaseURL == "" {
+			config.BaseURL = "https://integrate.api.nvidia.com/v1"
+		}
+		return NewOpenAIClient(config.BaseURL, config.APIKey, config.Model), nil
 	default:
 		return nil, fmt.Errorf("unsupported provider: %s", config.Provider)
 	}

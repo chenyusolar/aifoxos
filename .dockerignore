@@ -3,9 +3,9 @@
 .gitignore
 
 # Docker
-Dockerfile*
-docker-compose*.yml
-.dockerignore
+#Dockerfile*
+#docker-compose*.yml
+#.dockerignore
 
 # 文档
 *.md
@@ -47,9 +47,9 @@ dist/
 *.dylib
 
 # 环境变量
-.env
-.env.local
-.env.*.local
+#.env
+#.env.local
+#.env.*.local
 
 # OS
 .DS_Store

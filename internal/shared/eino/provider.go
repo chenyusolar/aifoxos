@@ -22,6 +22,7 @@ const (
 	ProviderQwen       ProviderType = "qwen"
 	ProviderDoubao     ProviderType = "doubao"
 	ProviderGoogle     ProviderType = "google"
+	ProviderNvidia     ProviderType = "nvidia"
 )
 
 // LLMProvider is an interface for different LLM providers
@@ -445,6 +446,11 @@ func NewProvider(config *ProviderConfig) (LLMProvider, error) {
 	case ProviderGoogle:
 		if config.BaseURL == "" {
 			config.BaseURL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+		}
+		return NewOpenAIProvider(config)
+	case ProviderNvidia:
+		if config.BaseURL == "" {
+			config.BaseURL = "https://integrate.api.nvidia.com/v1"
 		}
 		return NewOpenAIProvider(config)
 	default:

@@ -66,6 +66,23 @@ func NewAgent(llmClient *LLMClient, toolRegistry *ToolRegistry) *Agent {
 	}
 }
 
+// LogKey is the context key for the agent logger
+type LogKey struct{}
+
+// LogFunc is a function type for handling agent logs
+type LogFunc func(msg string)
+
+// WithLogger returns a new context with the given log function
+func WithLogger(ctx context.Context, logFunc LogFunc) context.Context {
+	return context.WithValue(ctx, LogKey{}, logFunc)
+}
+
+func (a *Agent) log(ctx context.Context, format string, v ...interface{}) {
+	if logFunc, ok := ctx.Value(LogKey{}).(LogFunc); ok {
+		logFunc(fmt.Sprintf(format, v...))
+	}
+}
+
 // IsSimpleQuery determines if a query can be answered directly without complex processing
 func (a *Agent) IsSimpleQuery(query string) bool {
 	// Simple heuristics for detecting simple queries (greetings, social talk)
@@ -84,14 +101,15 @@ func (a *Agent) IsSimpleQuery(query string) bool {
 	}
 
 	// Complex patterns that require agent processing (tool use)
+	// Broadened to include information retrieval and general actions
 	complexPatterns := []string{
 		`(写|write|generate|create|build).*(代码|code|程序|script|function)`,
 		`(分析|analyze|check|review).*(代码|code|file|data)`,
-		`(搜索|search|find|查找|查询)`,
-		`(天气|weather|新闻|news)`,
-		`(读取|read|获取|get).*(文件|file)`,
+		`(搜索|search|find|查找|查询|如何|how|什么|what|谁|who|哪|where|什么时候|when|为什么|why)`,
+		`(天气|weather|新闻|news|价格|price|报价|行情)`,
+		`(读取|read|获取|get).*(文件|file|信息|info|内容|content)`,
 		`(保存|save|写入|write).*(文件|file)`,
-		`(执行|run|execute)`,
+		`(执行|run|execute|部署|deploy)`,
 		`(步骤|step|plan|计划)`,
 	}
 
@@ -101,8 +119,8 @@ func (a *Agent) IsSimpleQuery(query string) bool {
 		}
 	}
 
-	// Default to simple for very short queries that don't match complex patterns
-	return len(query) < 10
+	// Default to simple for very short queries (less than 4 chars) that don't match complex patterns
+	return len(query) < 4
 }
 
 // DirectResponse generates a direct LLM response without agent processing
@@ -127,25 +145,46 @@ func (a *Agent) SemanticAnalyze(ctx context.Context, query string) (*SemanticRes
 
 	prompt := fmt.Sprintf("分析这个查询：%s", query)
 
+	a.log(ctx, "开始语义分析...")
 	response, err := a.llmClient.SimpleChat(ctx, systemPrompt, prompt)
 	if err != nil {
+		a.log(ctx, "语义分析失败: %v", err)
 		return nil, fmt.Errorf("semantic analysis failed: %w", err)
 	}
 
 	// Parse JSON response
 	result := &SemanticResult{}
 	if err := parseJSONResponse(response, result); err != nil {
-		// Fallback to default
+		// Better fallback: check for complex patterns even if JSON parsing fails
+		isSimple := true
+		taskType := "general"
+
+		queryLower := strings.ToLower(query)
+		// More general keywords for tool usage
+		toolKeywords := []string{"如何", "how", "什么", "what", "谁", "who", "哪", "where", "多少", "how much", "天气", "weather", "新闻", "news", "价格", "price", "报价", "行情", "代码", "code", "搜索", "search"}
+		for _, kw := range toolKeywords {
+			if strings.Contains(queryLower, kw) {
+				isSimple = false
+				if kw == "代码" || kw == "code" {
+					taskType = "code_generate"
+				} else {
+					taskType = "web_search" // Default most information retrieval to web_search
+				}
+				break
+			}
+		}
+
 		return &SemanticResult{
 			Intent:     "general",
 			Entities:   []string{},
-			TaskType:   "general",
+			TaskType:   taskType,
 			Parameters: map[string]interface{}{"query": query},
-			IsSimple:   true,
-			Confidence: 0.5,
+			IsSimple:   isSimple,
+			Confidence: 0.3,
 		}, nil
 	}
 
+	a.log(ctx, "语义分析完成。意图: %s, 任务类型: %s, 是否简单: %v", result.Intent, result.TaskType, result.IsSimple)
 	return result, nil
 }
 
@@ -187,14 +226,32 @@ func (a *Agent) CreatePlan(ctx context.Context, query string, analysis *Semantic
 	analysisJSON, _ := json.Marshal(analysis)
 	prompt := fmt.Sprintf("查询: %s\n语义分析: %s\n\n创建执行计划:", query, string(analysisJSON))
 
+	a.log(ctx, "正在创建执行计划...")
 	response, err := a.llmClient.SimpleChat(ctx, systemPrompt, prompt)
 	if err != nil {
+		a.log(ctx, "创建计划失败: %v", err)
 		return nil, fmt.Errorf("planning failed: %w", err)
 	}
 
 	plan := &ExecutionPlan{}
 	if err := parseJSONResponse(response, plan); err != nil {
-		// Fallback to simple plan
+		// Better fallback: If it looks like it needs information, default to web_search
+		if analysis.TaskType == "web_search" || !analysis.IsSimple {
+			return &ExecutionPlan{
+				Summary:        "获取相关信息",
+				EstimatedSteps: 1,
+				Steps: []PlanStep{
+					{
+						ID:          1,
+						Description: "搜索相关信息",
+						Skill:       "web_search",
+						Input:       map[string]interface{}{"query": query},
+					},
+				},
+			}, nil
+		}
+
+		// Default fallback to simple plan
 		return &ExecutionPlan{
 			Summary:        "直接回答",
 			EstimatedSteps: 1,
@@ -209,6 +266,7 @@ func (a *Agent) CreatePlan(ctx context.Context, query string, analysis *Semantic
 		}, nil
 	}
 
+	a.log(ctx, "执行计划创建完成。步骤数: %d, 摘要: %s", len(plan.Steps), plan.Summary)
 	return plan, nil
 }
 
@@ -223,6 +281,7 @@ func (a *Agent) ExecutePlan(ctx context.Context, query string, plan *ExecutionPl
 		}
 
 		// Execute tool
+		a.log(ctx, "正在执行步骤 %d: %s (%s)", step.ID, step.Description, step.Skill)
 		var output string
 		var err error
 		if a.toolRegistry != nil {
@@ -230,17 +289,21 @@ func (a *Agent) ExecutePlan(ctx context.Context, query string, plan *ExecutionPl
 				inputJSON, _ := json.Marshal(step.Input)
 				output, err = a.toolRegistry.ExecuteTool(ctx, step.Skill, string(inputJSON))
 			} else {
+				a.log(ctx, "工具 %s 不在本节点, 正在尝试 LLM 模拟执行...", step.Skill)
 				// Fallback to text completion
-				output, err = a.llmClient.SimpleChat(ctx, "你是一个智能助。请根据步骤描述完成任务。", step.Description)
+				output, err = a.llmClient.SimpleChat(ctx, "你是一个智能助手。请根据步骤描述完成任务。", step.Description)
 			}
 		} else {
+			a.log(ctx, "工具注册中心未就绪, 使用 LLM 直接生成...")
 			output, err = a.llmClient.SimpleChat(ctx, "你是一个智能助手。", step.Description)
 		}
 
 		if err != nil {
+			a.log(ctx, "步骤 %d 执行失败: %v", step.ID, err)
 			result.Status = "failed"
 			result.Error = err.Error()
 		} else {
+			a.log(ctx, "步骤 %d 执行成功", step.ID)
 			result.Result = output
 		}
 		results = append(results, result)
@@ -249,8 +312,10 @@ func (a *Agent) ExecutePlan(ctx context.Context, query string, plan *ExecutionPl
 		// we could potentially reinject a new step, but for now we rely on generateSummary to detect gaps.
 	}
 
+	a.log(ctx, "正在生成最终美化报告...")
 	// Generate beautified summary using LLM
 	summary := a.generateBeautifiedSummary(ctx, query, plan, results)
+	a.log(ctx, "报告生成完成。")
 
 	return &ExecutionResult{
 		Status:  "completed",
